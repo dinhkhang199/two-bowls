@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data: blob:;connect-src 'none'">
+<title>Two Bowls · A shelter match simulator</title>
+<style>
+*{box-sizing:border-box}body{max-width:1080px;padding:0 32px 50px;margin:auto;background:#f4f1e8;color:#173e38;font:16px/1.45 Arial,sans-serif}header,nav,.buttons,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:22px 0 18px;border-bottom:1px solid #c6cfc5}.logo{display:flex;gap:10px;align-items:center;font:bold 30px Georgia;letter-spacing:-1px}.logo svg{width:46px}button,input{font:inherit;color:inherit;min-width:0}button{appearance:none;cursor:pointer;background:#fffdf7;border:1px solid #bacdc0;padding:11px 19px;border-radius:30px;font-weight:700}button:hover{background:#bbefc7}button.active,button.primary{background:#173e38;color:white;border-color:#173e38}button.primary{flex:1}button.primary:hover{background:#205c4b}button:disabled{opacity:.54;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #df5728;outline-offset:3px}
+small{display:block;font-size:14px;color:#455d56}nav{gap:5px}nav button{background:none;border:0}section{margin:24px 0;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}section>div{min-width:0}svg{display:block;width:100%}
+[hidden]{display:none!important}.form{background:#fffdf7;padding:26px 30px;border-radius:28px}h1{font:700 34px/1.15 Georgia;margin:0 0 12px}h2{font:700 23px Georgia;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}label{font-size:15px;font-weight:700;display:block}input{background:#faf9f3;width:100%;display:block;font-size:21px;padding:8px;border:1px solid #b1c7b7;border-radius:10px;margin-top:5px}.note{background:#e0eadb;border-radius:13px;padding:14px;font-size:15px}#err{color:#a5220b;margin-bottom:8px}#notice{margin:13px 0;font-weight:700;min-height:24px}details{padding:16px 0;border-top:1px solid #c6cfc5}summary{cursor:pointer;font-weight:700}footer{color:#486459;margin-top:12px;font-size:13px}table{width:100%;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:7px 2px;border-bottom:1px solid #c6cfc5}td:first-child,th:first-child{text-align:left}p{max-width:80ch}#chartHint{margin:10px 0 0}.warn{display:flex;align-items:center;gap:8px;color:#774019;font-size:14px;font-weight:bold;padding-top:15px}.warn:before{content:"";width:9px;height:9px;background:#e76136;border-radius:100%}#estimate{font-size:15px;margin-top:12px}.muted{font-size:14px}#reset{white-space:nowrap}
+@media(max-width:740px){body{padding:0 15px 25px;max-width:540px}header{flex-wrap:wrap;padding-top:14px}.logo{font-size:25px}.logo svg{width:35px}nav{width:100%}nav button{flex:1}section{grid-template-columns:1fr;gap:14px;margin:16px 0}.buttons,footer{flex-wrap:wrap}button{padding:10px 15px}.form{padding:22px 17px}label{font-size:14px}.grid{gap:10px}#art{width:80%;margin:auto}.buttons button{font-size:14px}.warn{font-size:13px}h1{font-size:30px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .2s}}
+</style>
+<header><div class="logo"><svg viewBox="0 0 50 42" aria-hidden="true"><path fill="#ef633f" d="M25 21Q0 8 13 2Q21 -2 25 6Q33 -5 40 4Q45 11 25 21Z"/><path fill="#173e38" d="M0 23H24Q22 42 12 40Q2 41 0 23ZM26 23H50Q47 42 38 40Q28 41 26 23Z"/></svg>Two Bowls</div><nav aria-label="Views"><button id="donor" class="active" aria-pressed="true">Gift demo</button><button id="planner" aria-pressed="false">Sponsor plan</button></nav></header>
+<div class="warn">Simulation only. No money moves. All entries stay in this tab.</div>
+<main>
+<div id="give">
+<section><div id="art"></div><div id="slip"></div></section>
+<div class="buttons"><button id="reset">Reset gifts</button><button id="pay" class="primary"></button></div>
+<div role="status" id="notice"></div>
+<details id="history"><summary id="summary">Demo ledger</summary><p id="empty">Record a demo gift to test a sponsor top-up.</p><div id="table" hidden><button id="export">Save CSV</button><table><thead><tr><th>Invite</th><th>Gift</th><th>Match</th><th>Total</th><th>Left</th></tr></thead><tbody id="rows"></tbody></table></div></details></div>
+<div id="plan" hidden>
+<section>
+<div class="form"><h1>Set a match budget</h1><small>One invitation per past donor. One fixed gift per response. Choose a reserve for whole 1 : 1 matches.</small>
+<form id="fields" novalidate>
+<div class="grid">
+<label>Gave once<input type="number" id="once" min="0" max="2000" required value="320"></label>
+<label>Gave twice or more<input type="number" id="repeat" min="0" max="2000" required value="480"></label>
+<label>Gift size (RM)<input type="number" id="gift" min="1" max="300" required value="20"></label>
+<label>Reserve (RM)<input type="number" id="pool" min="0" max="50000" required value="300"></label>
+</div>
+<div role="alert" id="err"></div>
+<div class="note" id="advice" aria-live="polite"></div>
+<div class="buttons" style="margin-top:14px"><button type="submit" class="primary" id="apply">Use plan &amp; reset gifts</button></div>
+</form>
+</div>
+<div id="chart"></div>
+</section>
+<div id="chartHint"></div><p id="estimate"></p>
+<small>Planning example only. Historical US mail response may differ substantially from online giving in Malaysia. The model holds response fixed if the reserve runs out. Rounding is independent.</small>
+</div>
+<details><summary>Where the numbers come from</summary>
+<p>We use two arms of Karlan and List’s 2007 randomized direct-mail experiment (DOI 10.1257/aer.97.5.1774). Of previous one-time donors, 26 of 2,752 responded to a 1 : 1 offer and 28 of 3,939 responded with no match. For repeat donors the counts were 205 of 8,381 and 270 of 12,748.</p>
+<p>A beta-binomial model gives a range of gift counts for each group. We combine those distributions, then cap sponsor spending at the number of whole matches available. Fewer funds than one full gift switches the forecast to the no-match arm. No actual donor data is collected here. The model cannot tell us whether a larger ask would change demand.</p>
+<p>This prototype simulates a pre-funded sponsor and one verified gift per invitation. A live rescue would need a payment provider, independent sponsor verification, server-side limits, idempotent settlement and refund handling. No payments, commitments, web calls or tracking are enabled.</p>
+</details>
+</main>
+<footer><span>Two Bowls · Built by OpenAI Codex for @dinhkhang199</span><span>All amounts in Malaysian ringgit</span></footer>
+<script>
+"use strict";
+// Counts ordered by arm (no match, 1:1), then prior gifts (one, repeat).
+// Reproduced in Evidence.ipynb, Karlan & List (2007). No personal attributes.
+const counts = [[[28,3939],[270,12748]], [[26,2752],[205,8381]]];
+function check(c){
+  const ranges={once:[0,2000],repeat:[0,2000],gift:[1,300],pool:[0,50000]};
+  for(const [k,[lo,hi]] of Object.entries(ranges))
+    if(!Number.isSafeInteger(c[k])||c[k]<lo||c[k]>hi)throw Error(k+' must be a whole number between '+lo+' and '+hi+'.');
+  if(c.once+c.repeat<1||c.once+c.repeat>2000)throw Error('Use 1 to 2,000 invitations in total.');
+  return c;
+}
+// Beta-binomial predictive PMF. Normalize the adjacent-weight recurrence in log space.
+function pmf(n,[hits,total]){
+  const a=hits+0.5,b=total-hits+0.5;
+  let w=[0],peak=0;
+  for(let k=0;k<n;k++){
+    let v=w[k]+Math.log((n-k)*(k+a)/((k+1)*(n-k-1+b)));
+    peak=Math.max(v,peak); w.push(v);
+  }
+  w=w.map(v=>Math.exp(v-peak));
+  let z=w.reduce((s,t)=>s+t,0);
+  return w.map(v=>v/z);
+}
+function distribution(c,arm){
+  check(c);
+  let x=pmf(c.once, counts[arm][0]), y=pmf(c.repeat, counts[arm][1]);
+  let p=Array(x.length+y.length-1).fill(0);
+  x.forEach((v,i)=>y.forEach((u,j)=>{p[i+j]+=v*u;}));
+  return p;
+}
+function forecast(c){
+  const profile=c.pool>=c.gift?1:0;
+  const p=distribution(c,profile), ref=distribution(c,0);
+  const slots=Math.floor(c.pool/c.gift);
+  let donor=0, sponsor=0, over=0, base=0,cdf=0;
+  const q=[];
+  p.forEach((v,k)=>{
+    donor+=v*k*c.gift; sponsor+=v*Math.min(k,slots)*c.gift;
+    base+=ref[k]*k*c.gift;
+    if(k>slots)over+=v;
+    cdf+=v;
+    while(q.length<3 && cdf>=[.05,.90,.95][q.length])q.push(k);
+  });
+  return {p,donor,sponsor,base,slots,over,low:q[0],reserve:q[1]*c.gift,high:q[2],profile};
+}
+// Sandbox only. Balances in whole MYR. A repeated ID cannot mint a second gift.
+function ledger(c){
+  check(c);const seen=new Set(), entries=[];
+  const gift=c.gift,pool=c.pool,max=c.once+c.repeat;
+  let balance=pool;
+  const state=()=>({count:entries.length,left:balance,raised:entries.length*gift+pool-balance,used:pool-balance,full:entries.length>=max,next:balance>=gift&&entries.length<max?gift:0});
+  return {state,pay(id){
+    if(typeof id!=='string'||!/^D[1-9][0-9]{0,3}$/.test(id)||Number(id.slice(1))>max)throw Error('Unknown demo invite');
+    if(seen.has(id))return false;
+    const match=state().next;
+    balance-=match;seen.add(id);
+    entries.push({id,gift,match,total:gift+match,left:balance});
+    return true;
+  },rows:()=>entries.map(x=>({...x}))};
+}
+if(typeof module!=='undefined')module.exports={check,pmf,distribution,forecast,ledger,counts};
+
+"use strict";
+const ink='#173e38', paper='#fffdf7', yellow='#ffd16d', tomato='#ef633f', green='#bbefc7';
+const rm=x=>'RM '+Math.round(x).toLocaleString('en-US');
+const pc=x=>(100*x).toFixed(1)+'%';
+function label(x,y,t,size=16,fill=ink,weight=400,anchor='start',font='Arial'){
+ return `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${t}</text>`;
+}
+function panel(color,body,aria){
+ return `<svg role="img" aria-label="${aria}" viewBox="0 0 480 456" xmlns="http://www.w3.org/2000/svg"><rect width="480" height="456" rx="28" fill="${color}"/>${body}</svg>`;
+}
+function pets(){
+ const bowl=(x,y,c)=>`<g transform="translate(${x} ${y})"><path fill="#bd653b" d="M5 0 Q12 -22 26 -15 Q45 -39 57 -19 Q84 -36 91 -15 Q107 -21 118 0Z"/><path fill="${c}" d="M0 0H124Q119 45 92 46H31Q6 46 0 0Z"/><path d="M-1 6H125" stroke="${ink}" stroke-width="4"/><path fill="${paper}" d="M62 35Q39 22 53 17Q59 15 62 21Q66 14 72 17Q84 23 62 35"/></g>`;
+ return panel(yellow,`
+ <circle cx="240" cy="299" r="161" fill="#ffe7a7"/>
+ <path fill="${ink}" d="M0 367 Q236 331 480 367V428Q480 456 452 456H28Q0 456 0 428Z"/>
+ ${label(30,39,'FICTIONAL RESCUE    /    KUALA LUMPUR',12,ink,700)}
+ ${label(28,102,'Dinner for two.',55,ink,700,'start','Georgia')}
+ ${label(31,135,'Help a foster home cover its food bill.',20)}
+ <g stroke="${ink}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+ <path fill="${tomato}" d="M237 222 C182 188 218 164 233 188 C250 157 284 185 237 222Z"/>
+ <path fill="${paper}" d="M43 240L48 267L65 271L48 276L43 294L38 276L20 271L38 266Z M428 176L433 196L450 201L433 205L428 225L422 205L406 201L422 196Z"/>
+ <path fill="${paper}" d="M84 377Q84 344 108 322L199 324Q214 343 222 375Z"/>
+ <path fill="${paper}" d="M74 284C71 244 106 208 149 214 C197 207 214 245 215 274 Q246 326 197 344 Q153 365 101 340 Q62 321 74 284Z"/>
+ <path fill="${ink}" d="M109 224Q84 191 59 226Q23 271 66 308Q82 313 95 286Z M188 225Q220 204 227 253Q237 281 215 281Z"/>
+ <ellipse cx="120" cy="278" rx="23" ry="28" fill="#c77c50" stroke="none"/>
+ <path fill="${ink}" d="M135 305Q153 294 169 305Q164 323 152 321Q141 321 135 305Z"/>
+ <path fill="#fe8e80" d="M138 327Q148 365 166 331L166 325Q156 328 152 320Z"/>
+ <path fill="none" d="M131 321 Q138 334 152 319 Q161 332 173 319"/>
+ <path fill="${tomato}" d="M263 377Q253 343 290 317H368L398 375Z"/>
+ <path fill="${tomato}" d="M265 286L273 202L312 236Q339 228 357 237L402 207L399 285Q422 351 339 353Q250 359 265 286Z"/>
+ <path fill="${paper}" stroke="none" d="M277 322Q300 315 317 283Q332 265 349 292Q366 315 389 324Q375 349 333 349Q295 349 277 322Z"/>
+ <path fill="none" d="M284 245L284 226L299 244 M373 244L392 227L390 247 M319 238L323 253M334 235V253M350 237L346 253 M327 308L338 308L333 314ZM333 314Q326 330 316 318M333 314Q341 330 351 318 M280 306L244 298 M281 318L244 322M383 306L423 299M384 317L423 322"/>
+ ${[123,180,302,363].map(x=>`<ellipse cx="${x}" cy="282" rx="4" ry="7" fill="${ink}"/>`).join('')}
+ ${bowl(86,371,'#76d9b4')}${bowl(272,371,'#eb724f')}
+ </g>`,'Two illustrated foster pets with matching food bowls.');
+}
+function receipt(c,s){
+ const pair=s.next>0;
+ let lines=[['Your demo gift',s.full?'Closed':rm(c.gift)],['Sponsor adds',rm(s.next)],['For the rescue',rm(s.full?0:c.gift+s.next)]];
+ return panel(paper,`
+ ${label(30,39,'DEMO INVITE   /   '+(s.full?'CLOSED':'D'+(s.count+1)),13,ink,700)}
+ <rect x="301" y="20" width="151" height="30" rx="15" fill="${pair?green:'#f9dfc9'}"/>
+ ${label(376,40,s.full?'All used':pair?'1 : 1 match':'No match left',14,ink,700,'middle')}
+ ${label(29,106,s.full?'List complete':pair?'A gift, doubled.':'Solo gift only.',40,ink,700,'start','Georgia')}
+ ${label(31,139,s.full?'Reset to explore a new case.':pair?'One sponsor matches a whole gift at a time.':'No sponsor top-up for this invite.',17)}
+ ${lines.map(([a,b],i)=>label(31,202+i*47,a,i===2?21:18,ink,i===2?700:400)+label(450,202+i*47,b,i===2?25:19,ink,700,'end')).join('')}
+ <path d="M31 264H450" stroke="#ccd8d0" stroke-width="1.6"/>
+ ${label(31,354,'Sponsor reserve left',16)}${label(449,354,rm(s.left)+' / '+rm(c.pool),16,ink,700,'end')}
+ <rect x="31" y="368" width="418" height="12" rx="6" fill="#e5ebe5"/>
+ <rect x="31" y="368" width="${c.pool?418*s.left/c.pool:0}" height="12" rx="6" fill="#29805c"/>
+ ${label(31,420,s.count+(s.count===1?' demo gift so far':' demo gifts so far'),16)}${label(449,420,rm(s.raised)+' combined',16,ink,700,'end')}`,
+ 'Demo for '+s.count+(s.count===1?' recorded gift. ':' recorded gifts. ')+rm(s.left)+' sponsor reserve. Next total '+rm(s.full?0:c.gift+s.next)+'.');
+}
+function plot(c,f){
+ const hi=Math.min(f.p.length-1, Math.max(8,Math.ceil(f.high*1.33))), max=Math.max(...f.p), step=414/(hi+1);
+ const threshold=Math.min(f.slots+1,hi+1)*step+32;
+ const bars=f.p.slice(0,hi+1).map((p,i)=>{
+  let h=96*p/max;
+  return `<rect x="${32+i*step}" y="${277-h}" width="${step*.86}" height="${h}" rx="1" fill="${i>f.slots?yellow:green}"/>`;
+ }).join('');
+ return panel(ink,`
+ ${label(29,37,'PLANNING SCENARIO   /   NOT A PROMISE',13,green,700)}
+ ${label(29,98,rm(f.donor+f.sponsor),48,paper,700,'start','Georgia')}
+ ${label(30,131,rm(f.donor)+' donors   +   '+rm(f.sponsor)+' sponsor',18,paper)}
+ ${bars}
+ <path d="M31 278H448M${threshold} 165V281" stroke="${paper}" stroke-width="1.5" stroke-dasharray="4 3"/>
+ ${label(30,302,'0',14,paper)}${label(448,302,hi+' gifts',14,paper,400,'end')}
+ ${label(30,333,'Gold = gifts exceed slots',15,yellow,700)}${label(450,333,pc(f.over),18,yellow,700,'end')}
+ ${label(30,372,'Middle 90% of gift counts',16,paper)}${label(450,372,f.low+' to '+f.high,17,paper,700,'end')}
+ ${label(30,410,'No-match scenario',16,paper)}${label(450,410,rm(f.base),17,paper,700,'end')}
+ ${label(30,438,'Bar height shows probability. Far tail omitted.',13,green)}`,
+ 'Modeled gross '+rm(f.donor+f.sponsor)+'. Chance demand exceeds sponsor slots '+pc(f.over)+'. Middle 90 percent '+f.low+' to '+f.high+' gifts.');
+}
+if(typeof module!=='undefined') module.exports={pets,receipt,plot,rm,pc,label,ink,yellow,green,paper,tomato};
+
+const el=id=>document.getElementById(id);
+let cfg={once:320,repeat:480,pool:300,gift:20}, book=ledger(cfg);
+el('art').innerHTML=pets();
+function draw(message=''){
+ const s=book.state();
+ el('slip').innerHTML=receipt(cfg,s);
+ el('pay').disabled=s.full;
+ el('pay').textContent=s.full?'All invites used':'Simulate '+rm(cfg.gift)+(s.next?' + '+rm(s.next)+' match':' without a match')+' →';
+ el('summary').textContent='Demo ledger · '+s.count+(s.count===1?' gift':' gifts');
+ el('notice').textContent=message;
+ el('table').hidden=!s.count; el('empty').hidden=!!s.count;
+ if(el('history').open)showRows();
+}
+function showRows(){
+ el('rows').innerHTML=book.rows().reverse().map(v=>'<tr>'+Object.values(v).map(k=>'<td>'+k+'</td>').join('')+'</tr>').join('');
+}
+el('history').ontoggle=showRows;
+function switchTo(plan){
+ el('give').hidden=plan; el('plan').hidden=!plan;
+ for(const id of ['planner','donor']){
+  const active=plan===(id==='planner');el(id).classList.toggle('active',active);
+  el(id).setAttribute('aria-pressed',String(active));
+ }
+}
+function scenario(){
+ try{
+ const c=check(Object.fromEntries(Object.keys(cfg).map(k=>[k,el(k).valueAsNumber])));
+ const f=forecast(c);
+ el('chart').innerHTML=plot(c,f);
+ el('advice').textContent=f.profile?f.slots+(f.slots===1?' whole match.':' whole matches.')+(f.reserve===0?' One whole gift is the minimum reserve for an active match.':' Cover at least 90% of modeled scenarios with '+rm(f.reserve)+' in reserve.'):'No full match available. Showing the no-match scenario.';
+ el('chartHint').textContent=(c.once+c.repeat)+' invitations · '+(f.profile?'1 : 1 offer until the pool runs out':'no matching offer')+' · '+rm(c.pool-f.slots*c.gift)+' outside whole slots.';
+ const fees=.03*f.donor+.5*f.donor/c.gift;
+ el('estimate').textContent='Illustrative net '+rm(f.donor+f.sponsor-fees)+' after estimated processing of '+rm(fees)+' (3% + RM 0.50 per donor gift). Assumes free hosting and zero sponsor fees.';
+ el('apply').disabled=false; el('err').textContent='';
+ return c;
+ }catch(err){
+  el('err').textContent=err.message;el('apply').disabled=true;
+  for(const k of ['chart','advice','chartHint','estimate'])el(k).textContent='';
+ }
+}
+el('fields').oninput=scenario;
+el('fields').onsubmit=e=>{e.preventDefault();let c=scenario();if(c){cfg=c;book=ledger(c);switchTo(false);draw('New simulation started.');}};
+el('planner').onclick=()=>{switchTo(true);scenario();};
+el('donor').onclick=()=>switchTo(false);
+el('pay').onclick=()=>{
+ if(book.state().full)return;
+ const id='D'+(book.state().count+1),match=book.state().next;
+ if(book.pay(id)) draw('Demo '+id+' recorded · '+rm(cfg.gift+match)+' total · '+rm(book.state().left)+' left for matches.');
+};
+el('reset').onclick=()=>{book=ledger(cfg);draw('Gifts reset. Plan kept.');};
+el('export').onclick=()=>{
+ let csv=['demo_id,gift_myr,match_myr,total_myr,left_myr',...book.rows().map(row=>Object.values(row).join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='two-bowls-demo.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+draw();
+</script></html>
